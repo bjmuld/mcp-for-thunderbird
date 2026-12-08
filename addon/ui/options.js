@@ -221,6 +221,15 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   }
 
   for (const g of GROUPS) $(`group-${g}`).checked = Boolean(settings.groups[g]);
+  // Contacts shares every address book: the user consents once, on the page.
+  let contactsConsent = settings.contactsConsent === true;
+  $("exclude-collected").checked = settings.excludeCollectedAddresses !== false;
+  const showContacts = () => {
+    $("contacts-consent-box").hidden = !$("group-contacts").checked || contactsConsent;
+    $("exclude-collected-row").hidden = !$("group-contacts").checked;
+  };
+  $("group-contacts").addEventListener("change", showContacts);
+  showContacts();
   // Trash sits under Organise: turning Organise off turns Trash off, not the reverse.
   $("group-organise").addEventListener("change", () => {
     if (!$("group-organise").checked) $("group-trash").checked = false;
@@ -298,6 +307,11 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
       status.textContent = "Nothing was saved. Fix the problems above and save again.";
       return;
     }
+    const consentNow = contactsConsent || $("contacts-consent").checked;
+    if ($("group-contacts").checked && !consentNow) {
+      status.textContent = "Nothing was saved. Tick \"I understand\" under Search contacts, or turn contacts off.";
+      return;
+    }
     try {
       const groups = {};
       for (const g of GROUPS) groups[g] = $(`group-${g}`).checked;
@@ -325,9 +339,13 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
           attachmentDir: dir,
           excludedFolders: exclusions,
           knownFolders,
+          contactsConsent: consentNow,
+          excludeCollectedAddresses: $("exclude-collected").checked,
         };
       });
       known = after.knownFolders || {};
+      contactsConsent = after.contactsConsent === true;
+      showContacts();
       base = [...after.excludedFolders];
       excluded.clear();
       for (const e of base) excluded.set(keyOf(e.accountId, e.path), e);

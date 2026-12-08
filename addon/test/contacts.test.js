@@ -97,7 +97,7 @@ test("a person in two address books is returned once, with both book names", asy
     },
   ];
   mock = install({ accounts: [{ id: "a1", name: "Work", type: "imap", folders: [] }], books });
-  await save({ accounts: { a1: true }, groups: { contacts: true } });
+  await save({ accounts: { a1: true }, groups: { contacts: true }, excludeCollectedAddresses: false });
   const r = await call({ query: "example" });
   assert.equal(r.ok, true, JSON.stringify(r.error));
   assert.deepEqual(r.content, {
@@ -324,4 +324,27 @@ test("contact names, addresses and organisations are cleaned like header values"
   assert.ok(eve.emails.length <= 200, `${eve.emails.length} addresses`);
   assert.doesNotMatch(JSON.stringify(r.content), /[\u{E0000}-\u{E007F}\u200B\u202E\u2066]|UNTRUSTED/u);
   assert.equal(big.name.length, 2000);
+});
+
+const COLLECTED_BOOKS = [
+  { id: "pab", name: "Personal", contacts: [vcard(["FN:Kim Known", "EMAIL:kim@example.org"])] },
+  { id: "history", name: "Collected Addresses", contacts: [vcard(["FN:Kim Stranger", "EMAIL:kim.s@example.org"])] },
+  { id: "auto", name: "Auto", type: "collected", contacts: [vcard(["FN:Kim Typed", "EMAIL:kim.t@example.org"])] },
+];
+
+test("Collected Addresses are left out while excludeCollectedAddresses is on, the default", async () => {
+  mock = install({ accounts: [{ id: "a1", name: "Work", type: "imap", folders: [] }], books: COLLECTED_BOOKS });
+  await save({ accounts: { a1: true }, groups: { contacts: true } });
+  const r = await call({ query: "kim" });
+  assert.deepEqual(r.content.contacts.map((c) => c.name), ["Kim Known"]);
+  const named = await call({ query: "kim", book: "collected addresses" });
+  assert.equal(named.error.code, "refused");
+  assert.match(named.error.message, /Collected Addresses/);
+});
+
+test("Collected Addresses are searched when excludeCollectedAddresses is off", async () => {
+  mock = install({ accounts: [{ id: "a1", name: "Work", type: "imap", folders: [] }], books: COLLECTED_BOOKS });
+  await save({ accounts: { a1: true }, groups: { contacts: true }, excludeCollectedAddresses: false });
+  const r = await call({ query: "kim" });
+  assert.deepEqual(r.content.contacts.map((c) => c.name), ["Kim Known", "Kim Stranger", "Kim Typed"]);
 });

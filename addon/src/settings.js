@@ -39,6 +39,9 @@ export const DEFAULTS = Object.freeze({
   send: Object.freeze({ enabled: false, allow: Object.freeze([]) }),
   attachmentDir: "",
   excludedFolders: Object.freeze([]),
+  // Contacts: set once the user has read and accepted what the group shares.
+  contactsConsent: false,
+  excludeCollectedAddresses: true,
   knownFolders: Object.freeze({}),
   paused: false,
   setupDone: false,

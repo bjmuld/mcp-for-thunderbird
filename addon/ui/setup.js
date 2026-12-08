@@ -42,6 +42,14 @@ export async function initSetup(doc, { send, m }) {
   for (const r of doc.querySelectorAll("#levels input")) r.checked = again ? r.value === currentLevel : r.hasAttribute("checked");
   const trashBox = byId(doc, "setup-trash");
   trashBox.checked = again && current.groups.trash === true;
+  const contactsBox = byId(doc, "setup-contacts");
+  const consentBox = byId(doc, "setup-contacts-consent");
+  contactsBox.checked = again && current.groups.contacts === true;
+  const showConsent = () => {
+    byId(doc, "setup-contacts-consent-box").hidden = !contactsBox.checked || current.contactsConsent === true;
+  };
+  contactsBox.addEventListener("change", showConsent);
+  showConsent();
 
   const level = () => {
     const chosen = [...doc.querySelectorAll("#levels input")].find((r) => r.checked);
@@ -92,6 +100,11 @@ export async function initSetup(doc, { send, m }) {
   // 4. Finish.
   byId(doc, "finish").addEventListener("click", async () => {
     const status = byId(doc, "finish-status");
+    const consent = current.contactsConsent === true || consentBox.checked;
+    if (contactsBox.checked && !consent) {
+      status.textContent = "Tick \"I understand\" under Also search contacts, or untick contacts, then finish again.";
+      return;
+    }
     try {
       const before = await load();
       const map = { ...before.accounts };
@@ -99,13 +112,14 @@ export async function initSetup(doc, { send, m }) {
       let groups = levelToGroups(level() || "read_organise");
       if (before.setupDone) {
         // Reopened: only the groups a level sets change; with no level
-        // chosen they stay as they are, and contacts is never touched.
+        // chosen they stay as they are. Trash and contacts follow their boxes.
         groups = { ...before.groups };
         if (level()) for (const g of LEVEL_GROUPS) groups[g] = LEVELS[level()][g];
       }
       // Trash goes with organise only (as in the options).
       groups.trash = trashBox.checked && Boolean(groups.organise);
-      await save({ accounts: map, groups, setupDone: true });
+      groups.contacts = contactsBox.checked;
+      await save({ accounts: map, groups, contactsConsent: consent, setupDone: true });
       const none = !accountBoxes.some((b) => b.checked);
       status.textContent = none
         ? "Setup finished. No account is switched on yet, so AI apps cannot see any mail. Switch one on in the add-on options."

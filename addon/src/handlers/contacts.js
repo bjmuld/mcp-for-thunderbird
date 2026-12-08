@@ -156,10 +156,14 @@ function people() {
   };
 }
 
+const isCollected = (b) => b.type === "collected" || String(b.name ?? "").toLowerCase() === "collected addresses";
+
 // localBooks returns the local address books to search: all of them, or
-// those whose id or name (any case) is `book`.
-async function localBooks(books, book) {
-  const all = ((await books.list(false)) || []).filter((b) => b && typeof b.id === "string");
+// those whose id or name (any case) is `book`. With excludeCollected,
+// Collected Addresses (filled from every mail sent) is left out.
+async function localBooks(books, book, excludeCollected) {
+  const listed = ((await books.list(false)) || []).filter((b) => b && typeof b.id === "string");
+  const all = excludeCollected ? listed.filter((b) => !isCollected(b)) : listed;
   const local = all.filter((b) => !b.remote);
   if (book == null) return local;
   if (typeof book !== "string" || book.trim() === "") fail("invalid_argument", "book must be a non-empty string.");
@@ -168,6 +172,7 @@ async function localBooks(books, book) {
   const chosen = local.filter(named);
   if (chosen.length) return chosen;
   if (all.some(named)) fail("refused", "Remote (LDAP) address books are not searched.");
+  if (listed.some(named)) fail("refused", "Collected Addresses is excluded in MCP for Thunderbird settings.");
   fail("not_found", "No local address book has that name.");
 }
 
@@ -229,13 +234,13 @@ async function findLists(books, chosen, terms, limit) {
   return { lists, truncated: false };
 }
 
-async function mailContacts(args) {
+async function mailContacts(args, ctx) {
   const query = args.query;
   if (typeof query !== "string" || query.trim() === "") fail("invalid_argument", "query must be a non-empty string.");
   if (args.include_lists != null && typeof args.include_lists !== "boolean") fail("invalid_argument", "include_lists must be true or false.");
   const limit = limitArg(args.limit, DEFAULT_LIMIT, MAX_LIMIT);
   const books = globalThis.messenger.addressBooks;
-  const chosen = await localBooks(books, args.book);
+  const chosen = await localBooks(books, args.book, ctx.settings.excludeCollectedAddresses !== false);
   const terms = searchTokens(query);
   const nodes = await findNodes(books, chosen, query, terms, args.book == null);
   const names = new Map(chosen.map((b) => [b.id, clip(b.name)]));

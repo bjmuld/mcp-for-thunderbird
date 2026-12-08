@@ -574,7 +574,7 @@ export function createMessenger({ accounts = [], manifest = { version: "0.0.0", 
       },
     },
     addressBooks: {
-      list: async () => books.map(({ id, name, remote = false }) => ({ id, name, type: "addressBook", remote })),
+      list: async () => books.map(({ id, name, remote = false, type = "addressBook" }) => ({ id, name, type, remote })),
       contacts: {
         list: async (parentId) => {
           const b = books.find((x) => x.id === parentId);

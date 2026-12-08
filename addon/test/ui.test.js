@@ -494,6 +494,52 @@ async function setup() {
 
 const levelRadios = (p) => boxes(p.document, "#levels input");
 
+test("options: turning on Contacts needs consent first, and offers to exclude Collected Addresses", async () => {
+  const p = await options({ accounts: { a1: true } });
+  assert.equal(p.$("contacts-consent-box").hidden, true);
+  assert.equal(p.$("exclude-collected-row").hidden, true);
+  p.tick(p.$("group-contacts"));
+  assert.equal(p.$("contacts-consent-box").hidden, false);
+  assert.match(p.$("contacts-consent-box").textContent, /including contacts from accounts you haven't selected/);
+  assert.match(p.$("contacts-consent-box").textContent, /Collected Addresses/);
+  assert.equal(p.$("exclude-collected-row").hidden, false);
+  assert.equal(p.$("exclude-collected").checked, true);
+  // no consent: nothing is saved
+  p.fire(p.$("form"), "submit");
+  await flush();
+  assert.match(p.$("save-status").textContent, /Nothing was saved/);
+  assert.equal((await load()).groups.contacts, false);
+  // consent given: saved, with the exclusion choice
+  p.tick(p.$("contacts-consent"));
+  p.tick(p.$("exclude-collected"), false);
+  p.fire(p.$("form"), "submit");
+  await flush();
+  const s = await load();
+  assert.deepEqual([s.groups.contacts, s.contactsConsent, s.excludeCollectedAddresses], [true, true, false]);
+  // once given, the notice is not shown again
+  const again = await options();
+  assert.equal(again.$("contacts-consent-box").hidden, true);
+  assert.equal(again.$("exclude-collected").checked, false);
+});
+
+test("setup: Contacts needs the same consent", async () => {
+  const p = await setup();
+  assert.equal(p.$("setup-contacts").checked, false);
+  assert.equal(p.$("setup-contacts-consent-box").hidden, true);
+  p.tick(p.$("setup-contacts"));
+  assert.equal(p.$("setup-contacts-consent-box").hidden, false);
+  assert.match(p.$("setup-contacts-consent-box").textContent, /Collected Addresses/);
+  p.click(p.$("finish"));
+  await flush();
+  assert.match(p.$("finish-status").textContent, /consent|understand/i);
+  assert.equal((await load()).setupDone, false);
+  p.tick(p.$("setup-contacts-consent"));
+  p.click(p.$("finish"));
+  await flush();
+  const s = await load();
+  assert.deepEqual([s.groups.contacts, s.contactsConsent, s.setupDone], [true, true, true]);
+});
+
 test("options: Move to Trash is its own toggle under Organise, turned off with Organise", async () => {
   const p = await options({ accounts: { a1: true }, groups: { organise: true, trash: false } });
   assert.equal(p.$("group-trash").checked, false);
@@ -699,6 +745,7 @@ test("a reopened setup shows the current choices and Finish keeps everything els
     setupDone: true,
     accounts: { a1: true, gone: true },
     groups: { read: true, organise: false, compose: false, contacts: true },
+    contactsConsent: true,
     send: { enabled: true, allow: ["a@example.com"] },
     attachmentDir: "/home/u/MCP",
     excludedFolders: [{ accountId: "a1", path: "Private" }],

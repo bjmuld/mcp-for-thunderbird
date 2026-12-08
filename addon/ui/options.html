@@ -35,6 +35,11 @@
 <label><input type="checkbox" id="group-compose"> <strong>Draft mail</strong><span class="hint">Write drafts and open pre-filled messages for you to review.</span></label>
 <p id="draft-unsupported" class="hint" hidden>This version of Thunderbird can only open pre-filled messages in a window. Saving drafts without a window needs Thunderbird 153 or later.</p>
 <label><input type="checkbox" id="group-contacts"> <strong>Search contacts</strong><span class="hint">Look people up in your address books.</span></label>
+<div id="contacts-consent-box" class="note" role="note" hidden>
+<p>Contacts will share your address books — including contacts from accounts you haven't selected — with the AI app. This includes Collected Addresses (addresses gathered automatically from mail you've sent).</p>
+<label><input type="checkbox" id="contacts-consent"> I understand and want to enable contacts.</label>
+</div>
+<label class="sub" id="exclude-collected-row" hidden><input type="checkbox" id="exclude-collected"> <strong>Exclude Collected Addresses</strong><span class="hint">Leave out the addresses Thunderbird gathers from mail you send.</span></label>
 </div>
 </section>
 
