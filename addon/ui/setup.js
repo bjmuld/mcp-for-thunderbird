@@ -10,7 +10,7 @@
 // changes only what is shown here.
 
 import { save, load, LEVELS } from "../src/settings.js";
-import { byId, checkboxRow, messageOf, realDeps, inPage } from "./dom.js";
+import { byId, checkboxRow, capabilitySelect, messageOf, realDeps, inPage } from "./dom.js";
 import { levelToGroups } from "./logic.js";
 
 export async function initSetup(doc, { send, m }) {
@@ -64,6 +64,7 @@ export async function initSetup(doc, { send, m }) {
       clientsEl.replaceChildren();
       for (const c of found) {
         const { label, input } = checkboxRow(doc, c.name, { "data-name": c.name }, !c.configured, c.configured ? "Already set up." : "");
+        label.append(" ", capabilitySelect(doc, { "data-name": c.name, "aria-label": `Capability level for ${c.name}` }, "read"));
         clientsEl.append(label);
         void input;
       }
@@ -119,7 +120,13 @@ export async function initSetup(doc, { send, m }) {
       // Trash goes with organise only (as in the options).
       groups.trash = trashBox.checked && Boolean(groups.organise);
       groups.contacts = contactsBox.checked;
-      await save({ accounts: map, groups, contactsConsent: consent, setupDone: true });
+      // Each ticked app gets the capability level chosen next to it.
+      const clientCapabilities = { ...before.clientCapabilities };
+      for (const sel of doc.querySelectorAll("#clients select")) {
+        const box = sel.parentElement.querySelector("input");
+        if (box && box.checked) clientCapabilities[sel.getAttribute("data-name")] = sel.value;
+      }
+      await save({ accounts: map, groups, contactsConsent: consent, clientCapabilities, setupDone: true });
       const none = !accountBoxes.some((b) => b.checked);
       status.textContent = none
         ? "Setup finished. No account is switched on yet, so AI apps cannot see any mail. Switch one on in the add-on options."

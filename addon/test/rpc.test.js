@@ -9,7 +9,10 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { install, fetchFrom } from "./mocks/messenger.js";
 import { HANDLERS, dispatch, withSave } from "../src/rpc.js";
-import { save } from "../src/settings.js";
+import { save as saveSettings } from "../src/settings.js";
+
+// These tests are about the tools, not the calling app's capability level.
+const save = (patch) => saveSettings({ unknownClientCapability: "full", ...patch });
 import { list, clear, append } from "../src/log.js";
 import { ToolError } from "../src/errors.js";
 import { encodeId } from "../src/ids.js";
@@ -232,4 +235,17 @@ test("on Thunderbird 140 mail_draft and mail_send are refused with not_supported
   await save({ groups: { compose: false }, send: { enabled: false } });
   assert.equal((await dispatch(call("mail_draft", { kind: "new" }))).error.code, "not_supported");
   assert.deepEqual((await list()).map((e) => e.outcome).slice(-1), ["not_supported"]);
+});
+
+test("dispatch checks the calling app's capability level and logs the refusal", async () => {
+  let ran = 0;
+  HANDLERS.mail_mark = async () => (ran++, { done: [] });
+  await save({ unknownClientCapability: "read", clientCapabilities: { trusted: "read+organise" } });
+  const ids = [encodeId("a1", "INBOX", "x@y")];
+  const r = await dispatch(call("mail_mark", { ids, read: true }, { client: "stranger" }));
+  assert.equal(r.error.code, "not_enabled");
+  assert.match(r.error.message, /capability level is read;/);
+  assert.equal(ran, 0);
+  assert.equal((await dispatch(call("mail_mark", { ids, read: true }, { client: "trusted" }))).ok, true);
+  assert.equal(ran, 1);
 });

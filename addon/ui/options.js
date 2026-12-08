@@ -17,7 +17,7 @@
 
 import { load, update, enabledTools, STORAGE_KEY } from "../src/settings.js";
 import { isRealFolder, followFolder, missingExclusions, reviewed, mergeExclusions } from "../src/exclusions.js";
-import { byId, showState, showLog, checkboxRow, messageOf, realDeps, inPage } from "./dom.js";
+import { byId, showState, showLog, checkboxRow, capabilitySelect, messageOf, realDeps, inPage } from "./dom.js";
 import { supported } from "../src/features.js";
 import { parseAllowlist, isAbsolutePath, RESTART_NOTE, GMAIL_NOTE } from "./logic.js";
 
@@ -220,6 +220,36 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   }
 
   for (const g of GROUPS) $(`group-${g}`).checked = Boolean(settings.groups[g]);
+  // ---- connected apps: a capability level per app name ----
+
+  $("unknown-capability").value = settings.unknownClientCapability;
+  const capRows = new Map(); // name -> select
+  function addCapRow(name, level) {
+    if (capRows.has(name)) return;
+    const row = doc.createElement("p");
+    const sel = capabilitySelect(doc, { "data-name": name, "aria-label": `Capability level for ${name}` }, level);
+    const del = doc.createElement("button");
+    del.type = "button";
+    del.textContent = "Remove";
+    del.addEventListener("click", () => {
+      capRows.delete(name);
+      row.remove();
+      $("clients-empty").hidden = capRows.size > 0;
+    });
+    row.append(`${name} `, sel, " ", del);
+    $("client-capabilities").append(row);
+    capRows.set(name, sel);
+    $("clients-empty").hidden = true;
+  }
+  for (const [name, level] of Object.entries(settings.clientCapabilities || {})) addCapRow(name, level);
+  $("clients-empty").hidden = capRows.size > 0;
+  $("add-client").addEventListener("click", () => {
+    const name = $("new-client").value.trim();
+    if (name === "") return;
+    addCapRow(name, "read");
+    $("new-client").value = "";
+  });
+
   // Contacts shares every address book: the user consents once, on the page.
   let contactsConsent = settings.contactsConsent === true;
   $("exclude-collected").checked = settings.excludeCollectedAddresses !== false;
@@ -366,6 +396,8 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
           knownFolders,
           contactsConsent: consentNow,
           bulkActionCap: Number(capText),
+          clientCapabilities: Object.fromEntries([...capRows].map(([name, sel]) => [name, sel.value])),
+          unknownClientCapability: $("unknown-capability").value,
           excludeCollectedAddresses: $("exclude-collected").checked,
         };
       });

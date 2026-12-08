@@ -44,6 +44,9 @@ export const DEFAULTS = Object.freeze({
   excludeCollectedAddresses: true,
   // Most ids one mail_move, mail_archive or mail_trash call may act on; 0 is no cap.
   bulkActionCap: 10,
+  // Capability level per AI app, by the name it reports; others get unknownClientCapability.
+  clientCapabilities: Object.freeze({}),
+  unknownClientCapability: "read",
   knownFolders: Object.freeze({}),
   // accountId -> the Gmail folder paths excluded for it automatically (exclusions.js).
   gmailAutoExcluded: Object.freeze({}),
@@ -58,6 +61,21 @@ export const LEVELS = Object.freeze({
   read_organise: Object.freeze({ read: true, organise: true, trash: false, compose: false, contacts: false }),
   read_organise_draft: Object.freeze({ read: true, organise: true, trash: false, compose: true, contacts: false }),
 });
+
+// CAPABILITY_BLOCKS maps each app capability level to the groups it may not use.
+export const CAPABILITY_BLOCKS = Object.freeze({
+  read: Object.freeze(["organise", "trash", "compose", "send"]),
+  "read+organise": Object.freeze(["compose", "send"]),
+  full: Object.freeze([]),
+});
+
+// clientCapabilityLevel gives an app's level: its own if listed, else the
+// default for apps not listed. An unknown value reads as "read".
+export function clientCapabilityLevel(client, s) {
+  const listed = s.clientCapabilities || {};
+  const level = Object.hasOwn(listed, client) ? listed[client] : s.unknownClientCapability;
+  return Object.hasOwn(CAPABILITY_BLOCKS, level) ? level : "read";
+}
 
 export function sendEnabled(s) {
   return Boolean(s.send && s.send.enabled && Array.isArray(s.send.allow) && s.send.allow.length > 0);

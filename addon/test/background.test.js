@@ -8,7 +8,10 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { install, fetchFrom } from "./mocks/messenger.js";
-import { save, load } from "../src/settings.js";
+import { save as saveSettings, load } from "../src/settings.js";
+
+// These tests are about the tools, not the calling app's capability level.
+const save = (patch) => saveSettings({ unknownClientCapability: "full", ...patch });
 import { HANDLERS } from "../src/rpc.js";
 
 globalThis.MFT_NO_AUTOSTART = true;

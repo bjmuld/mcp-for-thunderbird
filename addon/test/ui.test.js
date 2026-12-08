@@ -60,8 +60,28 @@ const send = async (msg) => {
   return r;
 };
 
+// linkedom has no select.value; this stands in for the browser's.
+function selectValue(document) {
+  const proto = Object.getPrototypeOf(document.createElement("select"));
+  if (Object.getOwnPropertyDescriptor(proto, "value")?.set) return;
+  Object.defineProperty(proto, "value", {
+    configurable: true,
+    get() {
+      const opts = [...this.querySelectorAll("option")];
+      return (opts.find((o) => o.hasAttribute("selected")) || opts[0])?.value ?? "";
+    },
+    set(v) {
+      for (const o of this.querySelectorAll("option")) {
+        if (o.value === v) o.setAttribute("selected", "");
+        else o.removeAttribute("selected");
+      }
+    },
+  });
+}
+
 function page(file) {
   const { document, window } = parseHTML(readFileSync(new URL(`../ui/${file}`, import.meta.url), "utf8"));
+  selectValue(document);
   const $ = (id) => document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
   const click = (el) => fire(el, "click");
@@ -645,6 +665,56 @@ test("setup finds AI apps through the background and sets up the ticked ones", a
   await flush();
   assert.match(p.$("clients-status").textContent, /claude-code/);
   assert.match(p.$("clients-status").textContent, /read-only/);
+});
+
+test("setup asks a capability level for each app, Read only by default, and saves it on Finish", async () => {
+  const p = await setup();
+  p.click(p.$("detect"));
+  await flush();
+  const [det] = port.sentOfType("clients_detect");
+  port.receive({
+    type: "clients_result",
+    req: det.req,
+    clients: [
+      { name: "claude-code", found: true, configured: false },
+      { name: "codex", found: true, configured: false },
+      { name: "cursor", found: true, configured: true },
+    ],
+  });
+  await flush();
+  const selects = boxes(p.document, "#clients select");
+  assert.deepEqual(selects.map((x) => [x.getAttribute("data-name"), x.value]), [["claude-code", "read"], ["codex", "read"], ["cursor", "read"]]);
+  assert.deepEqual([...selects[0].querySelectorAll("option")].map((o) => o.textContent), ["Read only", "Read + Organise", "Full access"]);
+  selects[0].value = "full";
+  selects[1].value = "read+organise";
+  p.click(p.$("finish"));
+  await flush();
+  // cursor was not ticked (already set up), so it is not registered
+  assert.deepEqual((await load()).clientCapabilities, { "claude-code": "full", codex: "read+organise" });
+});
+
+test("options list the connected apps' levels, change and remove them, and set the default", async () => {
+  const p = await options({ accounts: { a1: true }, clientCapabilities: { "claude-code": "full", codex: "read" } });
+  assert.equal(p.$("unknown-capability").value, "read");
+  const rows = () => boxes(p.document, "#client-capabilities select").map((x) => [x.getAttribute("data-name"), x.value]);
+  assert.deepEqual(rows(), [["claude-code", "full"], ["codex", "read"]]);
+  assert.equal(p.$("clients-empty").hidden, true);
+  boxes(p.document, "#client-capabilities select")[1].value = "read+organise";
+  p.click(boxes(p.document, "#client-capabilities button")[0]);
+  assert.deepEqual(rows(), [["codex", "read+organise"]]);
+  p.$("new-client").value = "  claude-ai ";
+  p.click(p.$("add-client"));
+  assert.deepEqual(rows(), [["codex", "read+organise"], ["claude-ai", "read"]]);
+  assert.equal(p.$("new-client").value, "");
+  p.$("unknown-capability").value = "full";
+  p.fire(p.$("form"), "submit");
+  await flush();
+  const s = await load();
+  assert.deepEqual(s.clientCapabilities, { codex: "read+organise", "claude-ai": "read" });
+  assert.equal(s.unknownClientCapability, "full");
+  // all removed: the list says none are listed
+  for (const b of boxes(p.document, "#client-capabilities button")) p.click(b);
+  assert.equal(p.$("clients-empty").hidden, false);
 });
 
 test("setup says so when no AI app is found, and when the host is not connected", async () => {

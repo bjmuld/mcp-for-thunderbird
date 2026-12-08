@@ -91,7 +91,7 @@ export async function dispatch(call) {
     // any policy check, so the answer names the real reason.
     assertSupported(call.tool);
     args = await resolveAccountName(args, s);
-    check(call.tool, args, s);
+    check(call.tool, args, s, client);
     const handler = HANDLERS[call.tool];
     if (!handler) throw { code: "invalid_argument", message: "This tool is not available in this version of MCP for Thunderbird." };
     const out = await handler(args, { client, settings: s, tool: call.tool });

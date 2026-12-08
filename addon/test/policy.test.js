@@ -13,6 +13,7 @@ import { encodeId } from "../src/ids.js";
 
 const base = {
   ...DEFAULTS,
+  unknownClientCapability: "full",
   accounts: { a1: true, a2: true, off: false },
   excludedFolders: [{ accountId: "a1", path: "Private" }],
   instance: "0".repeat(32),
@@ -177,4 +178,42 @@ test("mail_trash needs the trash group; the other organise tools need only organ
   assert.throws(() => check("mail_trash", { ids: [id] }, noTrash), { code: "not_enabled", message: /trash/ });
   for (const tool of ["mail_mark", "mail_tag", "mail_move", "mail_archive"]) check(tool, { ids: [id] }, noTrash);
   check("mail_trash", { ids: [id] }, s({ groups: { ...DEFAULTS.groups, trash: true } }));
+});
+
+test("an app's capability level limits the groups it may use", () => {
+  const id = encodeId("a1", "INBOX", "x@y");
+  const all = { ...DEFAULTS.groups, organise: true, trash: true, compose: true, contacts: true };
+  const send = { enabled: true, allow: ["x@y.test"] };
+  const at = (level, extra = {}) => s({ groups: all, send, clientCapabilities: { "claude-desktop": level }, ...extra });
+  const refused = (tool, args, settings, client, group, level) =>
+    assert.throws(() => check(tool, args, settings, client), {
+      code: "not_enabled",
+      message: `The ${group} tools are not available to this AI app. Its capability level is ${level}; change it in MCP for Thunderbird options.`,
+    });
+
+  refused("mail_trash", { ids: [id] }, at("read"), "claude-desktop", "trash", "read");
+  refused("mail_mark", { ids: [id] }, at("read"), "claude-desktop", "organise", "read");
+  refused("mail_draft", {}, at("read"), "claude-desktop", "compose", "read");
+  refused("mail_send", {}, at("read"), "claude-desktop", "send", "read");
+  check("mail_read", { id }, at("read"), "claude-desktop");
+  check("mail_contacts", { query: "x" }, at("read"), "claude-desktop");
+  check("mail_filter_suggest", { account: "a1" }, at("read"), "claude-desktop");
+
+  refused("mail_send", {}, at("read+organise"), "claude-desktop", "send", "read+organise");
+  refused("mail_draft", {}, at("read+organise"), "claude-desktop", "compose", "read+organise");
+  check("mail_trash", { ids: [id] }, at("read+organise"), "claude-desktop");
+  check("mail_mark", { ids: [id] }, at("read+organise"), "claude-desktop");
+
+  check("mail_trash", { ids: [id] }, at("full"), "claude-desktop");
+  check("mail_send", {}, at("full"), "claude-desktop");
+  // full adds nothing the groups do not allow
+  assert.throws(() => check("mail_trash", { ids: [id] }, at("full", { groups: { ...all, trash: false } }), "claude-desktop"), { message: /turned off/ });
+});
+
+test("an app not listed gets unknownClientCapability", () => {
+  const id = encodeId("a1", "INBOX", "x@y");
+  const groups = { ...DEFAULTS.groups, trash: true };
+  assert.throws(() => check("mail_trash", { ids: [id] }, s({ groups, unknownClientCapability: "read" }), "other"), { code: "not_enabled", message: /capability level is read;/ });
+  assert.throws(() => check("mail_trash", { ids: [id] }, s({ groups, unknownClientCapability: DEFAULTS.unknownClientCapability }), undefined), { code: "not_enabled", message: /capability level is read;/ });
+  check("mail_trash", { ids: [id] }, s({ groups, unknownClientCapability: "full" }), "other");
 });

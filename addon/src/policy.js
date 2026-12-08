@@ -9,7 +9,7 @@
 // assertFolderAllowed again for every message and folder they reach.
 
 import { fail } from "./errors.js";
-import { groupOf, sendEnabled } from "./settings.js";
+import { groupOf, sendEnabled, clientCapabilityLevel, CAPABILITY_BLOCKS } from "./settings.js";
 import { decodeId } from "./ids.js";
 
 export const PAUSED_MESSAGE = "Paused by the user in Thunderbird";
@@ -77,12 +77,12 @@ const NO_ACCOUNT = {
 };
 
 // check refuses a call the settings do not allow. Order: paused, tool
-// group, an account the tool does not take, argument types, account, the
+// group, the app's capability level (client: the name it reports), an account the tool does not take, argument types, account, the
 // ids (an id in another account than `account` is refused, except for a
 // reply or forward, WRITES_FROM), then the folder. Policy owns the
 // account and folder checks; handlers repeat assertFolderAllowed for every
 // message they reach.
-export function check(tool, args, s) {
+export function check(tool, args, s, client = "unknown") {
   args = args || {};
   if (s.paused) fail("paused", PAUSED_MESSAGE);
 
@@ -90,6 +90,10 @@ export function check(tool, args, s) {
   if (!group) fail("invalid_argument", "Unknown tool.");
   if (group === "send" ? !sendEnabled(s) : !(s.groups && s.groups[group])) {
     fail("not_enabled", `The ${group} tools are turned off in MCP for Thunderbird.`);
+  }
+  const level = clientCapabilityLevel(client, s);
+  if (CAPABILITY_BLOCKS[level].includes(group)) {
+    fail("not_enabled", `The ${group} tools are not available to this AI app. Its capability level is ${level}; change it in MCP for Thunderbird options.`);
   }
 
   const has = (k) => Object.prototype.hasOwnProperty.call(args, k);

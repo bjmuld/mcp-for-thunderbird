@@ -48,6 +48,14 @@ export function stateNotes(st) {
   return out;
 }
 
+// CAPABILITIES lists the app capability levels (settings.js
+// CAPABILITY_BLOCKS) with the words the pages show for them.
+export const CAPABILITIES = Object.freeze([
+  ["read", "Read only"],
+  ["read+organise", "Read + Organise"],
+  ["full", "Full access"],
+]);
+
 // levelToGroups returns the tool groups a setup level switches on.
 export function levelToGroups(level) {
   const groups = LEVELS[level];

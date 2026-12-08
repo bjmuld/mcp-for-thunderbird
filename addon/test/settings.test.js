@@ -8,7 +8,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { install, fetchFrom, webLocks } from "./mocks/messenger.js";
-import { DEFAULTS, LEVELS, GROUPS, load, save, update, enabledTools, groupOf } from "../src/settings.js";
+import { DEFAULTS, LEVELS, GROUPS, load, save, update, enabledTools, groupOf, clientCapabilityLevel } from "../src/settings.js";
 
 const READ = ["mail_accounts", "mail_folders", "mail_search", "mail_read", "mail_thread", "mail_attachment", "mail_filter_suggest", "mail_tags"];
 const ORGANISE = ["mail_mark", "mail_tag", "mail_move", "mail_archive"];
@@ -32,6 +32,8 @@ test("DEFAULTS match the Global Constraints", () => {
   assert.equal(DEFAULTS.contactsConsent, false);
   assert.equal(DEFAULTS.excludeCollectedAddresses, true);
   assert.equal(DEFAULTS.bulkActionCap, 10);
+  assert.deepEqual(DEFAULTS.clientCapabilities, {});
+  assert.equal(DEFAULTS.unknownClientCapability, "read");
   assert.ok(Object.isFrozen(DEFAULTS));
 });
 
@@ -175,4 +177,15 @@ test("updates from two pages' copies of the module do not lose each other's chan
   assert.deepEqual(s.excludedFolders, [{ accountId: "a1", path: "Private" }, { accountId: "a1", path: "Secret" }]);
   assert.equal(s.groups.compose, true);
   assert.deepEqual(s.knownFolders, { a1: { INBOX: true, Private: true, New: true } });
+});
+
+test("clientCapabilityLevel: a listed app gets its level, any other the default; a bad value reads as read", () => {
+  const s = { ...DEFAULTS, clientCapabilities: { "claude-desktop": "full", codex: "read+organise", odd: "root" } };
+  assert.equal(clientCapabilityLevel("claude-desktop", s), "full");
+  assert.equal(clientCapabilityLevel("codex", s), "read+organise");
+  assert.equal(clientCapabilityLevel("someone", s), "read");
+  assert.equal(clientCapabilityLevel("someone", { ...s, unknownClientCapability: "full" }), "full");
+  assert.equal(clientCapabilityLevel("odd", { ...s, unknownClientCapability: "full" }), "read");
+  assert.equal(clientCapabilityLevel("__proto__", s), "read");
+  assert.equal(clientCapabilityLevel("x", { ...DEFAULTS, unknownClientCapability: "everything" }), "read");
 });

@@ -8,7 +8,7 @@
 // Small DOM helpers shared by the pages. Text is always set with
 // textContent, never as markup.
 
-import { renderState, describeEntry } from "./logic.js";
+import { renderState, describeEntry, CAPABILITIES } from "./logic.js";
 
 export const byId = (doc, id) => doc.getElementById(id);
 
@@ -49,6 +49,20 @@ export function checkboxRow(doc, text, attrs, checked, note) {
     label.append(hint);
   }
   return { label, input };
+}
+
+// capabilitySelect makes a drop-down of the app capability levels.
+export function capabilitySelect(doc, attrs, value) {
+  const sel = doc.createElement("select");
+  for (const [k, v] of Object.entries(attrs)) sel.setAttribute(k, v);
+  for (const [level, text] of CAPABILITIES) {
+    const o = doc.createElement("option");
+    o.value = level;
+    o.textContent = text;
+    sel.append(o);
+  }
+  sel.value = value;
+  return sel;
 }
 
 export function messageOf(e, fallback) {

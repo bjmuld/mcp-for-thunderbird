@@ -46,6 +46,20 @@
 </section>
 
 <section>
+<h2>Connected apps</h2>
+<p>Each AI app gets a capability level on top of the choices above. Read only: read, search contacts and describe filters. Read + Organise: also organise and move to Trash. Full access: everything switched on above. Apps are known by the name they report, which is shown in the activity log; an app can report any name, so this guards against mistakes, not a determined app.</p>
+<label for="unknown-capability">Default for new apps</label>
+<select id="unknown-capability">
+<option value="read">Read only</option>
+<option value="read+organise">Read + Organise</option>
+<option value="full">Full access</option>
+</select>
+<div id="client-capabilities" class="choices"></div>
+<p id="clients-empty" class="hint">No apps listed yet. Apps you set up from the setup page are listed here.</p>
+<p><label for="new-client">Add an app by name</label> <input type="text" id="new-client" spellcheck="false" autocomplete="off"> <button type="button" id="add-client">Add app</button></p>
+</section>
+
+<section>
 <h2>Sending</h2>
 <div class="choices">
 <label><input type="checkbox" id="send-enabled"> <strong>Allow sending without a window</strong><span class="hint">AI apps can send mail to the addresses below with no review. Thunderbird will ask you to allow this.</span></label>

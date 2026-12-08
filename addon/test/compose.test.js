@@ -10,7 +10,10 @@ import assert from "node:assert/strict";
 import { DOMParser } from "linkedom";
 import { install, fetchFrom, COMPOSE_NEW_BODY } from "./mocks/messenger.js";
 import { dispatch, HANDLERS } from "../src/rpc.js";
-import { load, save } from "../src/settings.js";
+import { load, save as saveSettings } from "../src/settings.js";
+
+// These tests are about the tools, not the calling app's capability level.
+const save = (patch) => saveSettings({ unknownClientCapability: "full", ...patch });
 import { encodeId, decodeId, clearIdCache } from "../src/ids.js";
 import { isAllowed, baseName, insertAtTop, textToHtml, cleanHtml, asMessage, listPost, COMPOSE, OFFLINE } from "../src/handlers/compose.js";
 

@@ -9,7 +9,10 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { install, fetchFrom } from "./mocks/messenger.js";
 import { dispatch } from "../src/rpc.js";
-import { save } from "../src/settings.js";
+import { save as saveSettings } from "../src/settings.js";
+
+// These tests are about the tools, not the calling app's capability level.
+const save = (patch) => saveSettings({ unknownClientCapability: "full", ...patch });
 import { encodeId, clearIdCache, primeFromEvent } from "../src/ids.js";
 import { SEARCH } from "../src/handlers/read.js";
 import "../src/handlers/organise.js";
