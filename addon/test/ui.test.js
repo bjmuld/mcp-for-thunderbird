@@ -925,6 +925,27 @@ test("unticking direct send gives the messages.send permission back", async () =
   assert.equal(await mock.messenger.permissions.contains({ permissions: ["messages.send"] }), false);
 });
 
+test("options warn when Thunderbird's send permission is still granted but Sending is off", async () => {
+  await mock.messenger.permissions.request({ permissions: ["messages.send"] });
+  let p = await options({ accounts: { a1: true }, send: { enabled: false, allow: [] } });
+  assert.equal(p.$("send-permission-warning").hidden, false);
+  assert.match(p.$("send-permission-warning").textContent, /send permission is still granted/);
+  assert.match(p.$("send-permission-warning").textContent, /Add-ons and Themes/);
+  // the button gives the permission back
+  p.click(p.$("revoke-send"));
+  await flush();
+  assert.equal(await mock.messenger.permissions.contains({ permissions: ["messages.send"] }), false);
+  assert.equal(p.$("send-permission-warning").hidden, true);
+  // with Sending on, the permission is expected
+  await mock.messenger.permissions.request({ permissions: ["messages.send"] });
+  p = await options({ send: { enabled: true, allow: ["a@example.com"] } });
+  assert.equal(p.$("send-permission-warning").hidden, true);
+  // not granted: nothing to warn about
+  await mock.messenger.permissions.remove({ permissions: ["messages.send"] });
+  p = await options({ send: { enabled: false, allow: [] } });
+  assert.equal(p.$("send-permission-warning").hidden, true);
+});
+
 test("direct send shows as off when its permission is gone, though the settings say on", async () => {
   // Given back in Thunderbird's add-ons manager, or by an untick never saved.
   const p = await options({ accounts: { a1: true }, send: { enabled: true, allow: ["a@example.com"] } });

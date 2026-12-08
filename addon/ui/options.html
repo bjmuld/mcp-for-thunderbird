@@ -49,6 +49,10 @@
 <label><input type="checkbox" id="send-enabled"> <strong>Allow sending without a window</strong><span class="hint">AI apps can send mail to the addresses below with no review. Thunderbird will ask you to allow this.</span></label>
 </div>
 <p id="send-unsupported" class="hint" hidden>Sending without a window needs Thunderbird 153 or later.</p>
+<div id="send-permission-warning" class="note" role="note" hidden>
+<p>Thunderbird's send permission is still granted. To fully revoke it: open Add-ons and Themes → MCP for Thunderbird → Permissions tab, and turn off 'Send email messages'. Or give it back from here:</p>
+<p><button type="button" id="revoke-send">Revoke send permission</button></p>
+</div>
 <label for="send-allow">Allowed recipients, one per line</label>
 <p class="hint">Use a full address (anna@example.com) or a whole domain (@example.com). Domains with accented or non-Latin letters must be written in their punycode form (xn--...).</p>
 <textarea id="send-allow" rows="5" spellcheck="false" autocomplete="off"></textarea>

@@ -246,6 +246,26 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   $("send-enabled").checked = settings.send.enabled && sendGranted;
   $("send-allow").value = settings.send.allow.join("\n");
 
+  // Sending off with the permission still granted: say so, as unticking
+  // only gives it back when done on this page.
+  async function checkSendPermission() {
+    let granted = false;
+    try {
+      granted = Boolean(await m.permissions.contains({ permissions: ["messages.send"] }));
+    } catch {
+      granted = false;
+    }
+    $("send-permission-warning").hidden = !granted || $("send-enabled").checked;
+  }
+  $("revoke-send").addEventListener("click", async () => {
+    try {
+      await m.permissions.remove({ permissions: ["messages.send"] });
+    } catch {
+      // checkSendPermission shows what is true
+    }
+    await checkSendPermission();
+  });
+
   // Thunderbird 140 cannot save drafts or send without a window
   // (features.js): say so, and keep direct send off and unchangeable.
   $("draft-unsupported").hidden = supported("mail_draft", m);
@@ -274,6 +294,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
       } catch {
         // the permission is gone, so mail_send stays off anyway
       }
+      await checkSendPermission();
       return;
     }
     // No await before this call: Thunderbird allows the request only
@@ -289,6 +310,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
       box.checked = false;
       $("save-status").textContent = "Sending stays off: Thunderbird did not allow it. Tick the box again to be asked once more.";
     }
+    await checkSendPermission();
   });
 
   // ---- save ----
@@ -455,9 +477,11 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   }
   function permissionRemoved(p) {
     if (p && Array.isArray(p.permissions) && p.permissions.includes("messages.send")) $("send-enabled").checked = false;
+    checkSendPermission();
   }
 
   loaded();
+  await checkSendPermission();
   await renderExcluded();
   await refreshState();
   await refreshLog();
