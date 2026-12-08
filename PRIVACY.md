@@ -64,7 +64,7 @@ Thunderbird 140 ESR does not know `messages.send` and ignores it. There MCP for 
 ## Your choices
 
 - Choose which accounts AI apps may use, and turn tool groups on or off, in the add-on's options.
-- Exclude folders that AI apps must never see. On Gmail the same message also appears in All Mail, Important and Starred, so exclude those too; [SECURITY.md](SECURITY.md#known-limits) explains why.
+- Exclude folders that AI apps must never see. On Gmail the same message also appears in All Mail, Important and Starred; the add-on excludes those when you first enable a Gmail account with no exclusions, so keep them excluded; [SECURITY.md](SECURITY.md#known-limits) explains why.
 - Pause every request from the toolbar button.
 - Rotate the access key from the options. From then on, requests that use the old key are refused.
 - Remove the add-on and the native program at any time.

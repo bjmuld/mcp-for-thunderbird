@@ -19,7 +19,7 @@ import { load, update, enabledTools, STORAGE_KEY } from "../src/settings.js";
 import { isRealFolder, followFolder, missingExclusions, reviewed, mergeExclusions } from "../src/exclusions.js";
 import { byId, showState, showLog, checkboxRow, messageOf, realDeps, inPage } from "./dom.js";
 import { supported } from "../src/features.js";
-import { parseAllowlist, isAbsolutePath, RESTART_NOTE, allMailAccounts, GMAIL_NOTE } from "./logic.js";
+import { parseAllowlist, isAbsolutePath, RESTART_NOTE, GMAIL_NOTE } from "./logic.js";
 
 const GROUPS = ["read", "organise", "trash", "compose", "contacts"];
 const LOG_SHOWN = 100;
@@ -101,6 +101,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   // The folders seen in each account with exclusions, as the background
   // keeps them; only for the labels.
   let known = settings.knownFolders || {};
+  let autoGmail = settings.gmailAutoExcluded || {};
   let paused = settings.paused;
 
   // ---- state and pause ----
@@ -149,12 +150,13 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
     const rows = [];
     let shown = 0;
     let missingCount = 0;
-    const enabled = [];
+    const gmail = [];
     for (const input of accountBoxes.filter((b) => b.checked)) {
       const accountId = input.getAttribute("data-id");
       const folders = await foldersOf(accountId);
       if (run !== renderRun) return;
-      enabled.push({ name: accountName.get(accountId), folders });
+      // Gmail folders the background excluded on its own, still excluded.
+      if ((autoGmail[accountId] || []).some((path) => excluded.has(keyOf(accountId, path)))) gmail.push(accountName.get(accountId));
       const seen = known[accountId] && typeof known[accountId] === "object" ? known[accountId] : null;
       const row = (path, suffix) => {
         const text = `${accountName.get(accountId)}: ${path}${suffix ? ` ${suffix}` : ""}`;
@@ -179,9 +181,6 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
     $("excluded-empty").hidden = shown > 0;
     $("missing-note").textContent = missingCount > 0 ? MISSING_NOTE : "";
     $("missing-note").hidden = missingCount === 0;
-    // Folder exclusions are by path; Gmail shows one message in several
-    // folders (R34).
-    const gmail = allMailAccounts(enabled);
     $("gmail-note").textContent = gmail.length ? `${GMAIL_NOTE} (${gmail.join(", ")})` : "";
     $("gmail-note").hidden = gmail.length === 0;
   }
@@ -371,6 +370,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
         };
       });
       known = after.knownFolders || {};
+      autoGmail = after.gmailAutoExcluded || {};
       contactsConsent = after.contactsConsent === true;
       showContacts();
       base = [...after.excludedFolders];
@@ -472,6 +472,10 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
       excluded.clear();
       for (const e of merged) excluded.set(keyOf(e.accountId, e.path), e);
       base = [...stored];
+      redraw = true;
+    }
+    if (JSON.stringify(next.gmailAutoExcluded || {}) !== JSON.stringify(autoGmail)) {
+      autoGmail = next.gmailAutoExcluded || {};
       redraw = true;
     }
     if (JSON.stringify(next.knownFolders || {}) !== JSON.stringify(known)) {

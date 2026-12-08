@@ -184,7 +184,31 @@ export function forgetAccount(s, accountId) {
   if (!had) return null;
   delete accounts[accountId];
   delete knownFolders[accountId];
-  return { accounts, knownFolders, excludedFolders: (s.excludedFolders || []).filter((ex) => ex && ex.accountId !== accountId) };
+  const gmailAutoExcluded = { ...(s.gmailAutoExcluded || {}) };
+  delete gmailAutoExcluded[accountId];
+  return { accounts, knownFolders, gmailAutoExcluded, excludedFolders: (s.excludedFolders || []).filter((ex) => ex && ex.accountId !== accountId) };
+}
+
+// Gmail shows each message in All Mail, Important and Starred as well as
+// under its labels, so excluding a label folder does not hide it (R34).
+const GMAIL_VIRTUAL = /^(\[(gmail|google mail)\]\/)?(all mail|important|starred)$/i;
+
+// gmailAutoExclude returns the patch that excludes All Mail, Important
+// and Starred in an enabled Gmail account (one with an All Mail folder)
+// that has no exclusions, once per account: gmailAutoExcluded records the
+// paths added, so the options can say so and a user's removal sticks.
+// Returns null when there is nothing to do.
+export function gmailAutoExclude(s, accountId, folders) {
+  if (!s.accounts || s.accounts[accountId] !== true) return null;
+  if (s.gmailAutoExcluded && Object.hasOwn(s.gmailAutoExcluded, accountId)) return null;
+  if (tracked(s, accountId)) return null;
+  const paths = realPaths(folders, accountId);
+  if (!paths.some((p) => /all mail/i.test(p))) return null;
+  const add = paths.filter((p) => GMAIL_VIRTUAL.test(p.replace(/^\/+/, "")));
+  return {
+    excludedFolders: [...(s.excludedFolders || []), ...add.map((path) => ({ accountId, path }))],
+    gmailAutoExcluded: { ...(s.gmailAutoExcluded || {}), [accountId]: add },
+  };
 }
 
 // missingExclusions lists an account's excluded paths that name none of

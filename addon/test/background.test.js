@@ -718,6 +718,55 @@ test("an exclusion of a saved search is not reported as missing", async () => {
   assert.equal(mock.actionState.badgeText, "");
 });
 
+test("enabling a Gmail account excludes its All Mail, Important and Starred, once", async () => {
+  await withFolders(["INBOX"], [], [{ id: "g1", name: "Gmail", type: "imap", folders: ["INBOX", "[Gmail]/All Mail", "[Gmail]/Important", "[Gmail]/Starred", "Work"] }]);
+  let s = await load();
+  assert.deepEqual(s.excludedFolders, [
+    { accountId: "g1", path: "[Gmail]/All Mail" },
+    { accountId: "g1", path: "[Gmail]/Important" },
+    { accountId: "g1", path: "[Gmail]/Starred" },
+  ]);
+  assert.equal(isExcluded("g1", "[Gmail]/All Mail", s), true);
+  assert.equal(isExcluded("g1", "Work", s), false);
+  assert.deepEqual((await getState()).missing, []);
+  // the user removes them: they are not added again
+  await save({ excludedFolders: [] });
+  await bg.foldersIdle();
+  await flush();
+  assert.deepEqual((await load()).excludedFolders, []);
+});
+
+test("enabling an account without All Mail excludes nothing", async () => {
+  await withFolders(["INBOX", "Important", "Starred"], []);
+  assert.deepEqual((await load()).excludedFolders, []);
+});
+
+test("a Gmail account enabled with exclusions of its own keeps them as they are", async () => {
+  await withFolders(["INBOX"], [{ accountId: "g1", path: "Work" }], [{ id: "g1", name: "Gmail", type: "imap", folders: ["INBOX", "[Gmail]/All Mail", "Work"] }]);
+  const s = await load();
+  assert.deepEqual(s.excludedFolders, [{ accountId: "g1", path: "Work" }]);
+  assert.equal(s.gmailAutoExcluded.g1, undefined);
+});
+
+test("a Gmail account ticked later is excluded when the settings change", async () => {
+  bg.stop();
+  mock = install({
+    accounts: [{ id: "g1", name: "Gmail", type: "imap", folders: ["INBOX", "[Gmail]/All Mail"] }],
+    manifest: { version: "1.2.3", manifest_version: 3 },
+  });
+  await save({ accounts: { g1: false }, setupDone: true });
+  bg = createBackground({ setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout });
+  await bg.start();
+  welcome(mock.lastPort());
+  await bg.foldersIdle();
+  assert.deepEqual((await load()).excludedFolders, []);
+  await save({ accounts: { g1: true } });
+  await flush();
+  await bg.foldersIdle();
+  await flush();
+  assert.deepEqual((await load()).excludedFolders, [{ accountId: "g1", path: "[Gmail]/All Mail" }]);
+});
+
 test("a deleted account's settings are removed, and a new one is not enabled", async () => {
   await withFolders(["INBOX", "Legal"], [{ accountId: "a1", path: "Legal" }], [{ id: "a2", name: "Home", type: "imap", folders: ["INBOX"] }]);
   mock.removeAccount("a1");

@@ -126,24 +126,7 @@ export function describeEntry(e) {
   return { when, client: e.client || "unknown", tool: e.tool || "", outcome: OUTCOMES[e.outcome] || e.outcome || "" };
 }
 
-const ALL_MAIL_PATHS = new Set(["[gmail]/all mail", "[google mail]/all mail"]);
-
-// isAllMail reports whether a folder is Gmail's All Mail, by its
-// [Gmail]/All Mail path (ruling R34). Thunderbird's folder special uses
-// (MailFolderSpecialUse: inbox, drafts, sent, trash, templates, archives,
-// junk, outbox) have no value for All Mail.
-export function isAllMail(f) {
-  if (!f || typeof f !== "object") return false;
-  return typeof f.path === "string" && ALL_MAIL_PATHS.has(f.path.replace(/^\/+/, "").toLowerCase());
-}
-
-// allMailAccounts names the accounts ([{name, folders}]) that have an All
-// Mail folder, where excluding one folder does not hide a message.
-export function allMailAccounts(accounts) {
-  return accounts.filter((a) => (a.folders || []).some(isAllMail)).map((a) => a.name);
-}
-
-// GMAIL_NOTE is shown next to the excluded folders when allMailAccounts
-// finds any.
+// GMAIL_NOTE is shown next to the excluded folders for accounts whose
+// Gmail folders the background excluded (exclusions.js, gmailAutoExclude).
 export const GMAIL_NOTE =
-  "Gmail: the same message also appears in All Mail, Important and Starred, and under each of its labels. Excluding one folder hides only that copy, so exclude those too, or do not rely on excluded folders for this account.";
+  "Gmail's All Mail, Important, and Starred folders were automatically excluded. These virtual folders contain copies of all messages regardless of your other exclusions. You can remove them from the exclusion list above if you intentionally want AI access to all mail.";

@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { followFolder, reconcile, forgetAccount, missingExclusions, reviewed, isRealFolder, mergeExclusions } from "../src/exclusions.js";
+import { followFolder, reconcile, forgetAccount, missingExclusions, reviewed, isRealFolder, mergeExclusions, gmailAutoExclude } from "../src/exclusions.js";
 import { isExcluded, isUnseen } from "../src/policy.js";
 
 const f = (accountId, path, extra = {}) => ({ accountId, path, isRoot: false, ...extra });
@@ -168,7 +168,7 @@ test("an account without a folders-seen list hides nothing extra", () => {
 
 test("forgetAccount removes a deleted account's settings", () => {
   const s = { accounts: { a1: true, a2: true }, excludedFolders: [ex("a1", "/Legal"), ex("a2", "/X")], knownFolders: { a1: { "/Legal": 0 } } };
-  assert.deepEqual(forgetAccount(s, "a1"), { accounts: { a2: true }, excludedFolders: [ex("a2", "/X")], knownFolders: {} });
+  assert.deepEqual(forgetAccount(s, "a1"), { accounts: { a2: true }, excludedFolders: [ex("a2", "/X")], knownFolders: {}, gmailAutoExcluded: {} });
   assert.equal(forgetAccount(s, "a9"), null);
 });
 
@@ -178,4 +178,28 @@ test("missingExclusions and reviewed", () => {
   assert.deepEqual(missingExclusions(s, "a1", folders), ["/Legal"]);
   assert.deepEqual(missingExclusions(s, "a1", []), [], "no list, nothing flagged");
   assert.deepEqual(reviewed(folders, "a1"), { "/INBOX": 0, "/New": 0 });
+});
+
+const GMAIL = [f("g1", "/INBOX"), f("g1", "/[Gmail]", { isRoot: false }), f("g1", "/[Gmail]/All Mail"), f("g1", "/[Gmail]/Important"), f("g1", "/[Gmail]/Starred"), f("g1", "/[Gmail]/Sent Mail"), f("g1", "/Work")];
+
+test("gmailAutoExclude excludes All Mail, Important and Starred of an enabled Gmail account with no exclusions", () => {
+  const s = { accounts: { g1: true }, excludedFolders: [ex("a1", "/Private")] };
+  const p = gmailAutoExclude(s, "g1", GMAIL);
+  assert.deepEqual(p.excludedFolders, [ex("a1", "/Private"), ex("g1", "/[Gmail]/All Mail"), ex("g1", "/[Gmail]/Important"), ex("g1", "/[Gmail]/Starred")]);
+  assert.deepEqual(p.gmailAutoExcluded, { g1: ["/[Gmail]/All Mail", "/[Gmail]/Important", "/[Gmail]/Starred"] });
+  // plain names on servers without the [Gmail] folder
+  const plain = [f("g2", "/INBOX"), f("g2", "/All Mail"), f("g2", "/Important"), f("g2", "/Starred")];
+  assert.deepEqual(gmailAutoExclude({ accounts: { g2: true } }, "g2", plain).excludedFolders, [ex("g2", "/All Mail"), ex("g2", "/Important"), ex("g2", "/Starred")]);
+});
+
+test("gmailAutoExclude does nothing without All Mail, for an account not enabled, with exclusions, or done before", () => {
+  assert.equal(gmailAutoExclude({ accounts: { a1: true } }, "a1", [f("a1", "/INBOX"), f("a1", "/Important")]), null);
+  assert.equal(gmailAutoExclude({ accounts: { g1: false } }, "g1", GMAIL), null);
+  assert.equal(gmailAutoExclude({ accounts: { g1: true }, excludedFolders: [ex("g1", "/Work")] }, "g1", GMAIL), null);
+  assert.equal(gmailAutoExclude({ accounts: { g1: true }, gmailAutoExcluded: { g1: [] } }, "g1", GMAIL), null, "the user removed them");
+});
+
+test("forgetAccount drops the account's Gmail auto-exclusion record", () => {
+  const p = forgetAccount({ accounts: { g1: true }, gmailAutoExcluded: { g1: ["/[Gmail]/All Mail"], g2: [] } }, "g1");
+  assert.deepEqual(p.gmailAutoExcluded, { g2: [] });
 });

@@ -18,7 +18,7 @@
 // capped at 25 s (ruling R17).
 
 import { load, save, update, enabledTools, STORAGE_KEY } from "./settings.js";
-import { followFolder, reconcile, forgetAccount } from "./exclusions.js";
+import { followFolder, reconcile, forgetAccount, tracked, gmailAutoExclude } from "./exclusions.js";
 import { list as logList, clear as logClear } from "./log.js";
 import { dispatch } from "./rpc.js";
 import { primeFromEvent } from "./ids.js";
@@ -446,8 +446,21 @@ export function createBackground({ setTimeout: setT = globalThis.setTimeout, cle
     if (`${missing.size},${waiting.size}` !== before) showState();
   }
 
-  // checkAll checks every account with exclusions or a folders-seen list.
+  // autoExcludeGmail excludes Gmail's All Mail, Important and Starred in
+  // enabled accounts with no exclusions yet (gmailAutoExclude).
+  async function autoExcludeGmail() {
+    const s = await load();
+    for (const id of Object.keys(s.accounts || {})) {
+      if (s.accounts[id] !== true || tracked(s, id) || Object.hasOwn(s.gmailAutoExcluded || {}, id)) continue;
+      const folders = await foldersOf(id);
+      if (folders) await update((cur) => gmailAutoExclude(cur, id, folders));
+    }
+  }
+
+  // checkAll checks every account with exclusions or a folders-seen list,
+  // after the Gmail exclusions of newly enabled accounts.
   async function checkAll() {
+    await autoExcludeGmail();
     const s = await load();
     lastWatched = watchKey(s);
     const ids = new Set(Object.keys(s.knownFolders || {}));

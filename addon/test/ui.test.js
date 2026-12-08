@@ -14,7 +14,7 @@ import { save, load, enabledTools, LEVELS } from "../src/settings.js";
 import { append } from "../src/log.js";
 import { HANDLERS } from "../src/rpc.js";
 import { isAllowed } from "../src/handlers/compose.js";
-import { levelToGroups, parseAllowlist, renderState, isAbsolutePath, RESTART_NOTE, isAllMail, allMailAccounts, describeEntry } from "../ui/logic.js";
+import { levelToGroups, parseAllowlist, renderState, isAbsolutePath, RESTART_NOTE, describeEntry } from "../ui/logic.js";
 import { initPopup } from "../ui/popup.js";
 import { initOptions, broadFolder } from "../ui/options.js";
 import { initSetup } from "../ui/setup.js";
@@ -686,46 +686,35 @@ test("pages load nothing remote, run no inline script and name the product corre
 
 // ---- Gmail labels (R34) ----
 
-test("isAllMail spots Gmail's All Mail by path", () => {
-  assert.equal(isAllMail({ path: "/[Gmail]/All Mail", specialUse: ["archives"] }), true);
-  assert.equal(isAllMail({ path: "/Archive", specialUse: ["archives"] }), false);
-  assert.equal(isAllMail({ path: "/[Gmail]/All Mail" }), true);
-  assert.equal(isAllMail({ path: "[gmail]/all mail", specialUse: [] }), true);
-  assert.equal(isAllMail({ path: "/[Google Mail]/All Mail" }), true);
-  assert.equal(isAllMail({ path: "/INBOX", specialUse: ["inbox"] }), false);
-  assert.equal(isAllMail({ path: "/Projects/All Mail" }), false);
-  assert.equal(isAllMail(null), false);
-  assert.deepEqual(
-    allMailAccounts([
-      { name: "Gmail", folders: [{ path: "/INBOX" }, { path: "/[Gmail]/All Mail", specialUse: ["archives"] }] },
-      { name: "Work", folders: [{ path: "/INBOX" }] },
-      { name: "Other Gmail", folders: [{ path: "/[Gmail]/All Mail" }] },
-    ]),
-    ["Gmail", "Other Gmail"],
-  );
-});
-
-test("options warn about Gmail labels when an enabled account has All Mail", async () => {
+test("options say which Gmail folders were excluded automatically, only for those accounts", async () => {
   const gmail = { id: "g1", name: "Gmail", type: "imap" };
   const folders = {
-    g1: [{ accountId: "g1", path: "/INBOX", specialUse: ["inbox"] }, { accountId: "g1", path: "/[Gmail]/All Mail", specialUse: ["archives"] }],
-    a1: [{ accountId: "a1", path: "/INBOX", specialUse: ["inbox"] }],
+    g1: [{ accountId: "g1", path: "/INBOX" }, { accountId: "g1", path: "/[Gmail]/All Mail" }, { accountId: "g1", path: "/[Gmail]/Starred" }],
+    a1: [{ accountId: "a1", path: "/INBOX" }],
   };
   const m = {
     ...mock.messenger,
     accounts: { list: async () => [gmail, { id: "a1", name: "Work", type: "imap" }] },
     folders: { query: async ({ accountId }) => folders[accountId] || [] },
   };
-  await save({ accounts: { a1: true } });
+  await save({
+    accounts: { g1: false, a1: true },
+    excludedFolders: [{ accountId: "g1", path: "/[Gmail]/All Mail" }, { accountId: "g1", path: "/[Gmail]/Starred" }],
+    gmailAutoExcluded: { g1: ["/[Gmail]/All Mail", "/[Gmail]/Starred"] },
+  });
   const p = page("options.html");
   await initOptions(p.document, { send, m, clipboard, confirm: () => true });
-  assert.equal(p.$("gmail-note").hidden, true);
+  assert.equal(p.$("gmail-note").hidden, true, "the account is not ticked");
   p.tick(boxes(p.document, "#accounts input")[0]);
   await flush();
   assert.equal(p.$("gmail-note").hidden, false);
-  assert.match(p.$("gmail-note").textContent, /Gmail: the same message also appears in All Mail, Important and Starred/);
-  assert.match(p.$("gmail-note").textContent, /exclude those too/);
-  p.tick(boxes(p.document, "#accounts input")[0], false);
+  assert.match(p.$("gmail-note").textContent, /^Gmail's All Mail, Important, and Starred folders were automatically excluded\./);
+  assert.match(p.$("gmail-note").textContent, /remove them from the exclusion list above/);
+  assert.match(p.$("gmail-note").textContent, /\(Gmail\)$/);
+  // unticking every folder it added takes the note away
+  for (const b of boxes(p.document, '#excluded input[data-account="g1"]')) if (b.checked) p.tick(b, false);
+  await flush();
+  p.tick(boxes(p.document, "#accounts input")[1], false);
   await flush();
   assert.equal(p.$("gmail-note").hidden, true);
 });
