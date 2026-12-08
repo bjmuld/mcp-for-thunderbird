@@ -99,6 +99,11 @@ section {
   margin-left: 1.5rem;
 }
 
+/* A choice that belongs to the one above it. */
+.choices label.sub {
+  margin-left: 1.5rem;
+}
+
 .badge {
   background: var(--field);
   border: 1px solid var(--line);

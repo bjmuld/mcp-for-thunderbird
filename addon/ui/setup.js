@@ -40,6 +40,8 @@ export async function initSetup(doc, { send, m }) {
   const LEVEL_GROUPS = ["read", "organise", "compose"];
   const currentLevel = Object.keys(LEVELS).find((k) => LEVEL_GROUPS.every((g) => Boolean(current.groups[g]) === LEVELS[k][g]));
   for (const r of doc.querySelectorAll("#levels input")) r.checked = again ? r.value === currentLevel : r.hasAttribute("checked");
+  const trashBox = byId(doc, "setup-trash");
+  trashBox.checked = again && current.groups.trash === true;
 
   const level = () => {
     const chosen = [...doc.querySelectorAll("#levels input")].find((r) => r.checked);
@@ -101,6 +103,8 @@ export async function initSetup(doc, { send, m }) {
         groups = { ...before.groups };
         if (level()) for (const g of LEVEL_GROUPS) groups[g] = LEVELS[level()][g];
       }
+      // Trash goes with organise only (as in the options).
+      groups.trash = trashBox.checked && Boolean(groups.organise);
       await save({ accounts: map, groups, setupDone: true });
       const none = !accountBoxes.some((b) => b.checked);
       status.textContent = none

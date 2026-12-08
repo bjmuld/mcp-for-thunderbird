@@ -21,7 +21,7 @@ import { byId, showState, showLog, checkboxRow, messageOf, realDeps, inPage } fr
 import { supported } from "../src/features.js";
 import { parseAllowlist, isAbsolutePath, RESTART_NOTE, allMailAccounts, GMAIL_NOTE } from "./logic.js";
 
-const GROUPS = ["read", "organise", "compose", "contacts"];
+const GROUPS = ["read", "organise", "trash", "compose", "contacts"];
 const LOG_SHOWN = 100;
 const NOT_CONNECTED = "MCP for Thunderbird is not connected to its host program.";
 const PATH_HELP = "Enter the full path of a folder, such as /home/anna/MCP-attachments or C:\\Users\\Anna\\MCP-attachments.";
@@ -221,6 +221,10 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
   }
 
   for (const g of GROUPS) $(`group-${g}`).checked = Boolean(settings.groups[g]);
+  // Trash sits under Organise: turning Organise off turns Trash off, not the reverse.
+  $("group-organise").addEventListener("change", () => {
+    if (!$("group-organise").checked) $("group-trash").checked = false;
+  });
   $("attachment-dir").value = settings.attachmentDir;
   // The box shows sending as on only while the permission is there too:
   // it can be given back in Thunderbird's add-ons manager.

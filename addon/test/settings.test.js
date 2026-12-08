@@ -8,10 +8,10 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { install, fetchFrom, webLocks } from "./mocks/messenger.js";
-import { DEFAULTS, LEVELS, GROUPS, load, save, update, enabledTools } from "../src/settings.js";
+import { DEFAULTS, LEVELS, GROUPS, load, save, update, enabledTools, groupOf } from "../src/settings.js";
 
 const READ = ["mail_accounts", "mail_folders", "mail_search", "mail_read", "mail_thread", "mail_attachment", "mail_filter_suggest", "mail_tags"];
-const ORGANISE = ["mail_mark", "mail_tag", "mail_move", "mail_archive", "mail_trash"];
+const ORGANISE = ["mail_mark", "mail_tag", "mail_move", "mail_archive"];
 const COMPOSE = ["mail_draft", "mail_compose"];
 
 let mock;
@@ -22,7 +22,7 @@ beforeEach(() => {
 
 test("DEFAULTS match the Global Constraints", () => {
   assert.deepEqual(DEFAULTS.accounts, {});
-  assert.deepEqual(DEFAULTS.groups, { read: true, organise: true, compose: false, contacts: false });
+  assert.deepEqual(DEFAULTS.groups, { read: true, organise: true, trash: false, compose: false, contacts: false });
   assert.deepEqual(DEFAULTS.send, { enabled: false, allow: [] });
   assert.equal(DEFAULTS.paused, false);
   assert.equal(DEFAULTS.setupDone, false);
@@ -36,6 +36,7 @@ test("tool groups match the shared contract", () => {
   assert.deepEqual(GROUPS.read, READ);
   assert.deepEqual(GROUPS.contacts, ["mail_contacts"]);
   assert.deepEqual(GROUPS.organise, ORGANISE);
+  assert.deepEqual(GROUPS.trash, ["mail_trash"]);
   assert.deepEqual(GROUPS.compose, COMPOSE);
   assert.deepEqual(GROUPS.send, ["mail_send"]);
 });
@@ -47,6 +48,14 @@ test("enabledTools for each level", () => {
   assert.deepEqual(enabledTools(s(LEVELS.read_organise_draft)), [...READ, ...ORGANISE, ...COMPOSE]);
   assert.deepEqual(enabledTools(s({ ...LEVELS.read_only, contacts: true })), [...READ, "mail_contacts"]);
   assert.deepEqual(enabledTools(DEFAULTS), [...READ, ...ORGANISE]);
+  // mail_trash keeps its catalogue place, after the other organise tools
+  assert.deepEqual(enabledTools(s({ ...LEVELS.read_organise_draft, trash: true })), [...READ, ...ORGANISE, "mail_trash", ...COMPOSE]);
+});
+
+test("mail_trash has a group of its own, off by default and in every setup level", () => {
+  assert.equal(groupOf("mail_trash"), "trash");
+  assert.equal(groupOf("mail_archive"), "organise");
+  for (const level of Object.values(LEVELS)) assert.equal(level.trash, false);
 });
 
 test("mail_send appears only with send.enabled and a non-empty allowlist", () => {
@@ -68,7 +77,7 @@ test("load on empty storage gives defaults and a kept 32-hex instance", async ()
 test("save merges groups and send and keeps the instance", async () => {
   const first = await load();
   const s = await save({ groups: { compose: true }, send: { allow: ["x@y.test"] }, accounts: { a1: true } });
-  assert.deepEqual(s.groups, { read: true, organise: true, compose: true, contacts: false });
+  assert.deepEqual(s.groups, { read: true, organise: true, trash: false, compose: true, contacts: false });
   assert.deepEqual(s.send, { enabled: false, allow: ["x@y.test"] });
   assert.deepEqual(s.accounts, { a1: true });
   assert.equal(s.instance, first.instance);

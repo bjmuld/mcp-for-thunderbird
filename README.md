@@ -22,7 +22,8 @@ The tools come in groups, and you switch each group on or off in the add-on's op
 | Group | Tools | What they do |
 |---|---|---|
 | Read | `mail_accounts`, `mail_folders`, `mail_search`, `mail_read`, `mail_thread`, `mail_attachment`, `mail_filter_suggest`, `mail_tags` | List accounts and folders; search mail by sender, recipient, subject, text, date, folder, tags, junk state, or mail to or from you; read one message; list the messages in a conversation; save an attachment to a folder you choose; describe a message filter for you to create; list your tags with their colours. |
-| Organise | `mail_mark`, `mail_tag`, `mail_move`, `mail_archive`, `mail_trash` | Mark as read or flagged; add or remove tags; move or copy to another folder; archive; move to Trash. Moving, archiving and moving to Trash give back each message's new id, so the AI app can go on working with it. |
+| Organise | `mail_mark`, `mail_tag`, `mail_move`, `mail_archive` | Mark as read or flagged; add or remove tags; move or copy to another folder; archive. Moving and archiving give back each message's new id, so the AI app can go on working with it. |
+| Move to Trash | `mail_trash` | Move mail to Trash, giving back each message's new id. A separate switch under Organise, off unless you turn it on; turning Organise off turns it off too. |
 | Draft | `mail_draft`, `mail_compose` | Save a new message, reply or forward to Drafts (Thunderbird 153 or later); open a filled-in compose window for you to check and send. |
 | Contacts | `mail_contacts` | Look people up in your address books, and optionally find mailing lists with their members. Address books belong to the whole profile, so this searches every local address book, Collected Addresses included, whatever accounts you ticked. |
 | Sending | `mail_send` | Send a message with no window, only to recipients you have listed (Thunderbird 153 or later). Off unless you turn it on. |
@@ -45,7 +46,7 @@ A reply or forward goes out from the identity the original was addressed to, as 
 ## Safety defaults
 
 - **No accounts until you tick them.** On first run a setup page asks which accounts AI apps may use. None is ticked to begin with.
-- **"Read and organise" is the suggested level.** Drafting and contacts are off until you turn them on.
+- **"Read and organise" is the suggested level.** Moving to Trash, drafting and contacts are off until you turn them on.
 - **No sending.** With the default settings, nothing an AI app does can send mail or delete anything for good. Drafts and the compose window leave the decision to send with you. Direct sending stays off unless you turn it on in the options, list the addresses or domains it may send to, and allow it in Thunderbird's own permission prompt.
 - **Search never returns message text.** Search results are pointers: sender, subject, date, folder, flags. An AI app reads the text of a message only by asking for that one message.
 - **Message text is marked as untrusted.** Hidden text, scripts and invisible characters are removed as far as practical, and what remains is wrapped in a block that tells the AI app it is data from the sender, never instructions.

@@ -19,13 +19,15 @@ export const STORAGE_KEY = "settings";
 export const GROUPS = Object.freeze({
   read: Object.freeze(["mail_accounts", "mail_folders", "mail_search", "mail_read", "mail_thread", "mail_attachment", "mail_filter_suggest", "mail_tags"]),
   contacts: Object.freeze(["mail_contacts"]),
-  organise: Object.freeze(["mail_mark", "mail_tag", "mail_move", "mail_archive", "mail_trash"]),
+  organise: Object.freeze(["mail_mark", "mail_tag", "mail_move", "mail_archive"]),
+  // Trash has a toggle of its own, so organising can be allowed without it.
+  trash: Object.freeze(["mail_trash"]),
   compose: Object.freeze(["mail_draft", "mail_compose"]),
   send: Object.freeze(["mail_send"]),
 });
 
 // Catalogue order of the groups, as the host lists the tools.
-const ORDER = ["read", "contacts", "organise", "compose", "send"];
+const ORDER = ["read", "contacts", "organise", "trash", "compose", "send"];
 
 export function groupOf(tool) {
   return ORDER.find((g) => GROUPS[g].includes(tool)) || null;
@@ -33,7 +35,7 @@ export function groupOf(tool) {
 
 export const DEFAULTS = Object.freeze({
   accounts: Object.freeze({}),
-  groups: Object.freeze({ read: true, organise: true, compose: false, contacts: false }),
+  groups: Object.freeze({ read: true, organise: true, trash: false, compose: false, contacts: false }),
   send: Object.freeze({ enabled: false, allow: Object.freeze([]) }),
   attachmentDir: "",
   excludedFolders: Object.freeze([]),
@@ -45,9 +47,9 @@ export const DEFAULTS = Object.freeze({
 
 // Setup levels (spec §6).
 export const LEVELS = Object.freeze({
-  read_only: Object.freeze({ read: true, organise: false, compose: false, contacts: false }),
-  read_organise: Object.freeze({ read: true, organise: true, compose: false, contacts: false }),
-  read_organise_draft: Object.freeze({ read: true, organise: true, compose: true, contacts: false }),
+  read_only: Object.freeze({ read: true, organise: false, trash: false, compose: false, contacts: false }),
+  read_organise: Object.freeze({ read: true, organise: true, trash: false, compose: false, contacts: false }),
+  read_organise_draft: Object.freeze({ read: true, organise: true, trash: false, compose: true, contacts: false }),
 });
 
 export function sendEnabled(s) {

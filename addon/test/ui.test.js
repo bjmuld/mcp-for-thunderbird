@@ -77,9 +77,9 @@ const boxes = (document, sel) => [...document.querySelectorAll(sel)];
 // ---- pure logic ----
 
 test("TestLevelToGroups", () => {
-  assert.deepEqual(levelToGroups("read_only"), { read: true, organise: false, compose: false, contacts: false });
-  assert.deepEqual(levelToGroups("read_organise"), { read: true, organise: true, compose: false, contacts: false });
-  assert.deepEqual(levelToGroups("read_organise_draft"), { read: true, organise: true, compose: true, contacts: false });
+  assert.deepEqual(levelToGroups("read_only"), { read: true, organise: false, trash: false, compose: false, contacts: false });
+  assert.deepEqual(levelToGroups("read_organise"), { read: true, organise: true, trash: false, compose: false, contacts: false });
+  assert.deepEqual(levelToGroups("read_organise_draft"), { read: true, organise: true, trash: false, compose: true, contacts: false });
   assert.deepEqual(levelToGroups("read_organise"), LEVELS.read_organise);
   assert.throws(() => levelToGroups("everything"), /Unknown level/);
   const g = levelToGroups("read_only");
@@ -494,6 +494,49 @@ async function setup() {
 
 const levelRadios = (p) => boxes(p.document, "#levels input");
 
+test("options: Move to Trash is its own toggle under Organise, turned off with Organise", async () => {
+  const p = await options({ accounts: { a1: true }, groups: { organise: true, trash: false } });
+  assert.equal(p.$("group-trash").checked, false);
+  assert.match(p.$("group-trash").parentElement.textContent, /Move to Trash/);
+  p.tick(p.$("group-trash"));
+  p.fire(p.$("form"), "submit");
+  await flush();
+  assert.equal((await load()).groups.trash, true);
+  assert.ok(enabledTools(await load()).includes("mail_trash"));
+  // trash off leaves organise on
+  p.tick(p.$("group-trash"), false);
+  assert.equal(p.$("group-organise").checked, true);
+  p.tick(p.$("group-trash"));
+  // organise off takes trash with it
+  p.tick(p.$("group-organise"), false);
+  assert.equal(p.$("group-trash").checked, false);
+  p.fire(p.$("form"), "submit");
+  await flush();
+  assert.deepEqual([(await load()).groups.organise, (await load()).groups.trash], [false, false]);
+});
+
+test("setup: Read and organise leaves out Trash unless its own box is ticked", async () => {
+  let p = await setup();
+  assert.match(p.document.querySelector('input[value="read_organise"]').parentElement.textContent, /not.*Trash|Trash.*separate/i);
+  assert.equal(p.$("setup-trash").checked, false);
+  p.click(p.$("finish"));
+  await flush();
+  assert.equal((await load()).groups.trash, false);
+  p = await setup();
+  p.tick(p.$("setup-trash"));
+  p.click(p.$("finish"));
+  await flush();
+  assert.equal((await load()).groups.trash, true);
+  // reopened, the box shows the setting; Read only takes Trash away
+  p = await setup();
+  assert.equal(p.$("setup-trash").checked, true);
+  levelRadios(p).forEach((r) => (r.checked = false));
+  p.tick(levelRadios(p).find((r) => r.value === "read_only"));
+  p.click(p.$("finish"));
+  await flush();
+  assert.equal((await load()).groups.trash, false);
+});
+
 test("setup starts with every account unticked and Read and organise chosen", async () => {
   const p = await setup();
   const acct = boxes(p.document, "#accounts input");
@@ -514,7 +557,7 @@ test("setup finish saves the accounts and level and marks setup done", async () 
   const s = await load();
   assert.equal(s.setupDone, true);
   assert.deepEqual(s.accounts, { a1: true, a2: false });
-  assert.deepEqual(s.groups, { read: true, organise: true, compose: true, contacts: false });
+  assert.deepEqual(s.groups, { read: true, organise: true, trash: false, compose: true, contacts: false });
   assert.match(p.$("finish-status").textContent, /finished/i);
 });
 
@@ -680,7 +723,7 @@ test("a reopened setup shows the current choices and Finish keeps everything els
   await flush();
   const s = await load();
   assert.deepEqual(s.accounts, { a1: true, gone: true, a2: true });
-  assert.deepEqual(s.groups, { read: true, organise: true, compose: false, contacts: true });
+  assert.deepEqual(s.groups, { read: true, organise: true, trash: false, compose: false, contacts: true });
   assert.deepEqual(s.send, before.send);
   assert.deepEqual(s.excludedFolders, before.excludedFolders);
   assert.equal(s.attachmentDir, "/home/u/MCP");
@@ -692,7 +735,7 @@ test("a reopened setup leaves groups alone when they match no level", async () =
   assert.deepEqual(levelRadios(p).filter((r) => r.checked), []);
   p.click(p.$("finish"));
   await flush();
-  assert.deepEqual((await load()).groups, { read: false, organise: true, compose: true, contacts: false });
+  assert.deepEqual((await load()).groups, { read: false, organise: true, trash: false, compose: true, contacts: false });
 });
 
 test("on Thunderbird 153 direct send can be turned on before messages.send is granted", async () => {

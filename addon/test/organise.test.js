@@ -48,7 +48,7 @@ beforeEach(async () => {
   budget = SEARCH.budgetMs;
   mock = install({ accounts: ACCOUNTS });
   globalThis.fetch = fetchFrom({});
-  await save({ accounts: { a1: true, a2: true, a3: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
+  await save({ accounts: { a1: true, a2: true, a3: true }, groups: { trash: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
 });
 afterEach(() => {
   SEARCH.budgetMs = budget;
@@ -299,7 +299,7 @@ test("too many ids and duplicate ids", async () => {
 });
 
 test("organise tools are off when the group is off", async () => {
-  await save({ groups: { read: true, organise: false, compose: false, contacts: false } });
+  await save({ groups: { read: true, organise: false, trash: false, compose: false, contacts: false } });
   const m = add("a1", "INBOX", 1);
   for (const tool of ["mail_mark", "mail_tag", "mail_move", "mail_archive", "mail_trash"]) {
     const r = await call(tool, { ids: [m.id], read: true, add: ["Important"], folder: "Work" });
@@ -498,7 +498,7 @@ test("mail_archive reports a message Thunderbird did not archive as failed", asy
 test("mail_archive gives the new id from Thunderbird's move event, also when it comes late", async () => {
   const yearly = { ...ACCOUNTS[0], folders: [...ACCOUNTS[0].folders, "Archives/2026"] };
   mock = install({ accounts: [yearly, ...ACCOUNTS.slice(1)] });
-  await save({ accounts: { a1: true, a2: true, a3: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
+  await save({ accounts: { a1: true, a2: true, a3: true }, groups: { trash: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
   const m = add("a1", "INBOX", 1);
   // Thunderbird files into a year subfolder; on IMAP the event comes once
   // the message is seen there
@@ -591,7 +591,7 @@ test("mail_archive waits once for late events and skipped messages, not once per
 test("mail_archive reports a message already in its archive folder as done, its id unchanged", async () => {
   const yearly = { ...ACCOUNTS[0], folders: [...ACCOUNTS[0].folders, "Archives/2026"] };
   mock = install({ accounts: [yearly, ...ACCOUNTS.slice(1)] });
-  await save({ accounts: { a1: true, a2: true, a3: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
+  await save({ accounts: { a1: true, a2: true, a3: true }, groups: { trash: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
   // Thunderbird leaves a message where it is when that is where it would
   // archive it, with no event
   const flat = add("a1", "Archives", 1);
@@ -641,7 +641,7 @@ test("a message Thunderbird reports moved is read by its new id at once, before 
 test("mail_archive reports a message Thunderbird archived as a copy under copied", async () => {
   const a1 = { ...ACCOUNTS[0], folders: [...ACCOUNTS[0].folders, "Shared"], noDelete: ["Shared"] };
   mock = install({ accounts: [a1, ...ACCOUNTS.slice(1)] });
-  await save({ accounts: { a1: true, a2: true, a3: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
+  await save({ accounts: { a1: true, a2: true, a3: true }, groups: { trash: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
   // a folder that cannot delete messages: Thunderbird copies into Archives
   // and leaves the original, and the event is onCopied
   const m = add("a1", "Shared", 1);
@@ -729,7 +729,7 @@ test("mail_move copy into the message's own folder fails; a move there changes n
 test("mail_move refuses a folder that cannot hold messages", async () => {
   const a1 = { ...ACCOUNTS[0], folders: [...ACCOUNTS[0].folders, "Clients", "Clients/Acme"], noMessages: ["Clients"] };
   mock = install({ accounts: [a1, ...ACCOUNTS.slice(1)] });
-  await save({ accounts: { a1: true, a2: true, a3: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
+  await save({ accounts: { a1: true, a2: true, a3: true }, groups: { trash: true }, excludedFolders: [{ accountId: "a1", path: "Private" }] });
   const m = add("a1", "INBOX", 1);
   for (const copy of [false, true]) {
     const r = await call("mail_move", { ids: [m.id], folder: "Clients", copy });

@@ -170,3 +170,11 @@ test("in an account with a folders-seen list, a folder not in it is excluded wit
   assert.throws(() => check("mail_search", { account: "a1", folder: "Legal 2026" }, seen), { code: "excluded" });
   check("mail_search", { account: "a1", folder: "INBOX" }, seen);
 });
+
+test("mail_trash needs the trash group; the other organise tools need only organise", () => {
+  const id = encodeId("a1", "INBOX", "x@y");
+  const noTrash = s({ groups: { ...DEFAULTS.groups, organise: true, trash: false } });
+  assert.throws(() => check("mail_trash", { ids: [id] }, noTrash), { code: "not_enabled", message: /trash/ });
+  for (const tool of ["mail_mark", "mail_tag", "mail_move", "mail_archive"]) check(tool, { ids: [id] }, noTrash);
+  check("mail_trash", { ids: [id] }, s({ groups: { ...DEFAULTS.groups, trash: true } }));
+});
