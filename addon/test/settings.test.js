@@ -31,6 +31,7 @@ test("DEFAULTS match the Global Constraints", () => {
   assert.deepEqual(DEFAULTS.knownFolders, {});
   assert.equal(DEFAULTS.contactsConsent, false);
   assert.equal(DEFAULTS.excludeCollectedAddresses, true);
+  assert.equal(DEFAULTS.bulkActionCap, 10);
   assert.ok(Object.isFrozen(DEFAULTS));
 });
 

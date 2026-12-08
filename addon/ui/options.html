@@ -32,6 +32,8 @@
 <label><input type="checkbox" id="group-read"> <strong>Read mail</strong><span class="hint">Search, read, list folders and attachments.</span></label>
 <label><input type="checkbox" id="group-organise"> <strong>Organise mail</strong><span class="hint">Mark, tag, move and archive mail.</span></label>
 <label class="sub"><input type="checkbox" id="group-trash"> <strong>Move to Trash</strong><span class="hint">A separate choice: also move mail to the Trash folder. Nothing is deleted for good. Turning off Organise mail turns this off too.</span></label>
+<label class="sub"><strong>Bulk action limit</strong> <input type="number" id="bulk-cap" min="0" step="1"><span class="hint">Maximum messages a single AI call may move, trash, or archive (0 = no limit).</span></label>
+<p id="bulk-cap-error" class="error" role="alert"></p>
 <label><input type="checkbox" id="group-compose"> <strong>Draft mail</strong><span class="hint">Write drafts and open pre-filled messages for you to review.</span></label>
 <p id="draft-unsupported" class="hint" hidden>This version of Thunderbird can only open pre-filled messages in a window. Saving drafts without a window needs Thunderbird 153 or later.</p>
 <label><input type="checkbox" id="group-contacts"> <strong>Search contacts</strong><span class="hint">Look people up in your address books.</span></label>

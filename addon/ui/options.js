@@ -235,6 +235,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
     if (!$("group-organise").checked) $("group-trash").checked = false;
   });
   $("attachment-dir").value = settings.attachmentDir;
+  $("bulk-cap").value = String(settings.bulkActionCap);
   // The box shows sending as on only while the permission is there too:
   // it can be given back in Thunderbird's add-ons manager.
   let sendGranted = false;
@@ -325,7 +326,10 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
     const dirProblem = dir === "" ? "" : !isAbsolutePath(dir) ? PATH_HELP : broadFolder(dir) ? BROAD_FOLDER : "";
     const dirBad = dirProblem !== "";
     $("attachment-dir-error").textContent = dirProblem;
-    if (list.errors.length > 0 || dirBad) {
+    const capText = String($("bulk-cap").value).trim();
+    const capBad = !/^\d{1,6}$/.test(capText);
+    $("bulk-cap-error").textContent = capBad ? "Enter a whole number, 0 or more (0 = no limit)." : "";
+    if (list.errors.length > 0 || dirBad || capBad) {
       status.textContent = "Nothing was saved. Fix the problems above and save again.";
       return;
     }
@@ -362,6 +366,7 @@ export async function initOptions(doc, { send, m, clipboard, confirm }) {
           excludedFolders: exclusions,
           knownFolders,
           contactsConsent: consentNow,
+          bulkActionCap: Number(capText),
           excludeCollectedAddresses: $("exclude-collected").checked,
         };
       });

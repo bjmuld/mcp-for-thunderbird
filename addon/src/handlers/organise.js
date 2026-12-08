@@ -44,6 +44,14 @@ function idsArg(args) {
   return [...new Set(v)];
 }
 
+// capIds refuses a destructive call on more ids than the user's bulk action cap.
+function capIds(ids, s) {
+  const cap = s.bulkActionCap;
+  if (Number.isInteger(cap) && cap > 0 && ids.length > cap) {
+    fail("refused", `This call targets ${ids.length} messages; your bulk action cap is ${cap}. Split the call or raise the cap in MCP for Thunderbird options if you intended to act on this many messages.`);
+  }
+}
+
 function boolArg(args, k) {
   if (args[k] === undefined) return undefined;
   if (typeof args[k] !== "boolean") fail("invalid_argument", `${k} must be true or false.`);
@@ -184,6 +192,7 @@ async function folderCapabilities(run, folder) {
 async function mailMove(args, ctx) {
   const s = ctx.settings;
   const ids = idsArg(args);
+  capIds(ids, s);
   if (typeof args.folder !== "string" || args.folder.trim() === "") fail("invalid_argument", "folder must name the target folder.");
   const copy = boolArg(args, "copy") === true;
 
@@ -395,6 +404,7 @@ async function archivesByCopy(run, h, accounts, caps) {
 async function mailArchive(args, ctx) {
   const s = ctx.settings;
   const ids = idsArg(args);
+  capIds(ids, s);
   const run = newRun();
   const listed = answered(await call(run, () => tb().accounts.list(false)));
   const accounts = Array.isArray(listed) ? listed : [];
@@ -504,6 +514,7 @@ async function mailArchive(args, ctx) {
 async function mailTrash(args, ctx) {
   const s = ctx.settings;
   const ids = idsArg(args);
+  capIds(ids, s);
   const run = newRun();
   const trash = new Map();
   for (const accountId of accountsOf(ids)) {

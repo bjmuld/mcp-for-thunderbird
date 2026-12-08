@@ -784,3 +784,25 @@ test("mail_tags is a read tool", async () => {
   await save({ groups: { read: true, organise: false, compose: false, contacts: false } });
   assert.equal((await call("mail_tags", {})).ok, true);
 });
+
+test("move, archive and trash refuse more ids than the bulk action cap; 0 means no cap", async () => {
+  for (const [tool, extra] of [["mail_trash", {}], ["mail_move", { folder: "Work" }], ["mail_archive", {}]]) {
+    const ids = Array.from({ length: 11 }, (_, i) => add("a1", "INBOX", `${tool}-${i}`).id);
+    await save({ bulkActionCap: 10 });
+    const over = await call(tool, { ids, ...extra });
+    assert.equal(over.error?.code, "refused", tool);
+    assert.equal(over.error.message, "This call targets 11 messages; your bulk action cap is 10. Split the call or raise the cap in MCP for Thunderbird options if you intended to act on this many messages.");
+    noOrganiseCalls();
+    assert.equal((await call(tool, { ids: ids.slice(0, 10), ...extra })).ok, true, tool);
+    await save({ bulkActionCap: 0 });
+    assert.equal((await call(tool, { ids, ...extra })).ok, true, tool);
+    mock.calls.move.length = mock.calls.archive.length = mock.calls.copy.length = mock.calls.update.length = 0;
+  }
+});
+
+test("mark and tag are not capped", async () => {
+  await save({ bulkActionCap: 10 });
+  const ids = Array.from({ length: 11 }, (_, i) => add("a1", "INBOX", `m-${i}`).id);
+  assert.equal((await call("mail_mark", { ids, read: true })).ok, true);
+  assert.equal((await call("mail_tag", { ids, add: ["$label1"] })).ok, true);
+});

@@ -925,6 +925,27 @@ test("unticking direct send gives the messages.send permission back", async () =
   assert.equal(await mock.messenger.permissions.contains({ permissions: ["messages.send"] }), false);
 });
 
+test("options: the bulk action limit shows 10 by default and saves whole numbers from 0 only", async () => {
+  const p = await options({ accounts: { a1: true } });
+  assert.equal(p.$("bulk-cap").value, "10");
+  assert.match(p.$("bulk-cap").parentElement.textContent, /Bulk action limit/);
+  for (const bad of ["-1", "2.5", "ten", ""]) {
+    p.$("bulk-cap").value = bad;
+    p.fire(p.$("form"), "submit");
+    await flush();
+    assert.match(p.$("save-status").textContent, /Nothing was saved/, bad);
+    assert.notEqual(p.$("bulk-cap-error").textContent, "", bad);
+    assert.equal((await load()).bulkActionCap, 10, bad);
+  }
+  for (const [text, n] of [["0", 0], [" 25 ", 25]]) {
+    p.$("bulk-cap").value = text;
+    p.fire(p.$("form"), "submit");
+    await flush();
+    assert.equal(p.$("bulk-cap-error").textContent, "");
+    assert.equal((await load()).bulkActionCap, n);
+  }
+});
+
 test("options warn when Thunderbird's send permission is still granted but Sending is off", async () => {
   await mock.messenger.permissions.request({ permissions: ["messages.send"] });
   let p = await options({ accounts: { a1: true }, send: { enabled: false, allow: [] } });

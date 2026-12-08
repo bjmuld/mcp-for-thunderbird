@@ -42,6 +42,8 @@ export const DEFAULTS = Object.freeze({
   // Contacts: set once the user has read and accepted what the group shares.
   contactsConsent: false,
   excludeCollectedAddresses: true,
+  // Most ids one mail_move, mail_archive or mail_trash call may act on; 0 is no cap.
+  bulkActionCap: 10,
   knownFolders: Object.freeze({}),
   paused: false,
   setupDone: false,
